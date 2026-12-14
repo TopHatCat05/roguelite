@@ -1,5 +1,5 @@
-import React from 'react';
-import { ArrowUpCircle, Flame, Play, Shield, Sparkles, Swords, Zap } from 'lucide-react';
+import React, { useState } from 'react';
+import { Play, Zap } from 'lucide-react';
 import { ARMOR, MODS, RARITY_COLORS, WEAPONS } from '../data';
 import {
   getArmorMasterworkCost,
@@ -22,6 +22,8 @@ interface UpgradeTerminalModalProps {
   onNextWave: () => void;
 }
 
+type UpgradeTab = 'mods' | 'weapons' | 'armor';
+
 export const UpgradeTerminalModal: React.FC<UpgradeTerminalModalProps> = ({
   waveCleared,
   flux,
@@ -34,9 +36,9 @@ export const UpgradeTerminalModal: React.FC<UpgradeTerminalModalProps> = ({
   onMasterworkArmor,
   onNextWave,
 }) => {
+  const [tab, setTab] = useState<UpgradeTab>('mods');
   const modMap = new Map(modStash.map((m) => [m.uid, m]));
 
-  // Collect all equipped mods uniquely
   const equippedMods: { mod: ModInstance; sourceLabel: string }[] = [];
   loadout.weapons.forEach((w) => {
     const wName = WEAPONS[w.defId]?.name ?? w.defId;
@@ -58,96 +60,57 @@ export const UpgradeTerminalModal: React.FC<UpgradeTerminalModalProps> = ({
   });
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/85 p-4 backdrop-blur-md">
-      <div className="flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-cyan-500/40 bg-slate-900 shadow-2xl shadow-cyan-500/15">
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+      <div className="flex max-h-[84vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#0d111a] shadow-2xl">
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 bg-slate-950/90 px-6 py-4">
+        <div className="flex items-center justify-between border-b border-white/[0.07] px-6 py-4">
           <div>
-            <div className="text-xs font-extrabold uppercase tracking-widest text-emerald-400">
-              Wave {waveCleared} Cleared — Loadout Upgrade Terminal
-            </div>
-            <h2 className="text-xl font-black text-white">
-              Overclock Your Loadout (No RNG — Pure Build Scaling)
-            </h2>
+            <div className="text-xs font-medium text-emerald-400">Wave {waveCleared} Cleared</div>
+            <h2 className="text-lg font-bold text-white">Upgrade Loadout</h2>
           </div>
 
-          <div className="flex items-center gap-4">
-            <div className="rounded-xl border border-slate-800 bg-slate-900 px-3.5 py-2 text-xs">
-              <span className="text-slate-400">Live Est. DPS:</span>{' '}
-              <span className="font-black text-orange-300">
+          <div className="flex items-center gap-5">
+            <div className="text-right text-xs">
+              <div className="text-slate-500">Est. DPS</div>
+              <div className="font-semibold tabular-nums text-white">
                 {stats.totalEstimatedDps.toLocaleString()}
-              </span>
+              </div>
             </div>
-            <div className="flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-950/50 px-4 py-2">
-              <Zap className="h-4 w-4 text-emerald-400" />
-              <span className="text-lg font-black text-emerald-300">{flux}</span>
-              <span className="text-xs font-bold text-emerald-400/80">FLUX</span>
+            <div className="flex items-center gap-1.5 rounded-lg bg-emerald-400/10 px-3 py-1.5 text-sm font-bold text-emerald-300">
+              <Zap className="h-4 w-4" />
+              <span className="tabular-nums">{flux}</span>
+              <span className="text-xs font-medium text-emerald-400/80">Flux</span>
             </div>
           </div>
         </div>
 
+        {/* Tabs */}
+        <div className="flex items-center gap-1 border-b border-white/[0.06] px-6 py-2.5">
+          {(
+            [
+              ['mods', `Mods (${equippedMods.length})`],
+              ['weapons', `Weapons (${loadout.weapons.length})`],
+              ['armor', 'Armor (3)'],
+            ] as [UpgradeTab, string][]
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              onClick={() => setTab(key)}
+              className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
+                tab === key
+                  ? 'bg-white/[0.1] text-white'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
         {/* Body */}
-        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-6">
-          {/* 1. WEAPON ASCENSION */}
-          <section>
-            <h3 className="mb-2.5 flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-orange-300">
-              <Swords className="h-4 w-4" />
-              Ascend Equipped Weapons (Tier I → V • Tier IV grants +1 Multishot!)
-            </h3>
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-              {loadout.weapons.map((w, idx) => {
-                const def = WEAPONS[w.defId];
-                const comp = stats.weapons[idx];
-                const tier = upgrades.weaponTiers[w.uid] ?? 1;
-                const maxed = tier >= 5;
-                const cost = getWeaponAscendCost(tier);
-                const canAfford = !maxed && flux >= cost;
-
-                return (
-                  <div
-                    key={w.uid}
-                    className="flex flex-col justify-between rounded-xl border border-slate-800 bg-slate-950/80 p-3"
-                  >
-                    <div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-black text-white">{def.name}</span>
-                        <span className="rounded bg-orange-500/20 px-1.5 py-0.5 text-[10px] font-bold text-orange-300">
-                          TIER {tier}/5
-                        </span>
-                      </div>
-                      <div className="mt-1 text-[11px] text-slate-400">
-                        DPS: <span className="font-bold text-slate-200">{comp?.estimatedDps ?? 0}</span> •
-                        Proj: <span className="font-bold text-slate-200">×{comp?.projectilesPerShot ?? 1}</span>
-                      </div>
-                    </div>
-
-                    <button
-                      disabled={!canAfford}
-                      onClick={() => onAscendWeapon(w.uid)}
-                      className={`mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-extrabold transition ${
-                        maxed
-                          ? 'bg-emerald-950/50 text-emerald-400'
-                          : canAfford
-                            ? 'bg-orange-500 text-slate-950 hover:bg-orange-400'
-                            : 'cursor-not-allowed bg-slate-800 text-slate-500'
-                      }`}
-                    >
-                      <ArrowUpCircle className="h-3.5 w-3.5" />
-                      {maxed ? 'MAX TIER' : `Ascend (${cost} Flux)`}
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-
-          {/* 2. RANK UP EQUIPPED MODS */}
-          <section>
-            <h3 className="mb-2.5 flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-cyan-300">
-              <Sparkles className="h-4 w-4" />
-              Rank Up Equipped Mods (Rank 1 → 5 • Rank 5 Unlocks Overclock Bonus!)
-            </h3>
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
+          {tab === 'mods' && (
+            <div className="divide-y divide-white/[0.06] rounded-xl border border-white/[0.07] bg-[#111622]">
               {equippedMods.map(({ mod, sourceLabel }) => {
                 const def = MODS[mod.defId];
                 if (!def) return null;
@@ -160,54 +123,90 @@ export const UpgradeTerminalModal: React.FC<UpgradeTerminalModalProps> = ({
                 return (
                   <div
                     key={mod.uid}
-                    className={`flex flex-col justify-between rounded-xl border p-3 ${rc.border} bg-slate-950/85`}
+                    className="flex items-center justify-between gap-4 px-4 py-3"
                   >
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className={`truncate text-xs font-black ${rc.text}`}>{def.name}</span>
-                        <span className="shrink-0 rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-bold text-cyan-300">
-                          RANK {rank}/5
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className="h-2 w-2 shrink-0 rounded-full"
+                          style={{ backgroundColor: rc.hex }}
+                        />
+                        <span className="text-sm font-semibold text-white">{def.name}</span>
+                        <span className="text-xs text-slate-500">
+                          Rank {rank}/5 · {sourceLabel}
                         </span>
                       </div>
-                      <div className="text-[10px] text-slate-500">Mounted on {sourceLabel}</div>
-                      <p className="mt-1 text-[11px] text-slate-300">{def.description}</p>
-                      <p
-                        className={`mt-1 text-[10px] font-semibold ${
-                          maxed ? 'text-emerald-300' : 'text-amber-300/80'
-                        }`}
-                      >
-                        {maxed ? '✓ OVERCLOCK ACTIVE: ' : ''}
-                        {def.overclockDescription}
+                      <p className="mt-0.5 truncate pl-4 text-xs text-slate-400">
+                        {rank === 4 ? `Next: ${def.overclockDescription}` : def.description}
                       </p>
                     </div>
 
                     <button
                       disabled={!canAfford}
                       onClick={() => onUpgradeMod(mod.uid)}
-                      className={`mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-extrabold transition ${
+                      className={`shrink-0 rounded-lg px-3.5 py-1.5 text-xs font-semibold tabular-nums transition ${
                         maxed
-                          ? 'bg-emerald-950/50 text-emerald-400'
+                          ? 'bg-emerald-400/10 text-emerald-300'
                           : canAfford
-                            ? 'bg-cyan-500 text-slate-950 hover:bg-cyan-400'
-                            : 'cursor-not-allowed bg-slate-800 text-slate-500'
+                            ? 'bg-cyan-400 text-slate-950 hover:bg-cyan-300'
+                            : 'cursor-not-allowed bg-white/[0.04] text-slate-600'
                       }`}
                     >
-                      <Flame className="h-3.5 w-3.5" />
-                      {maxed ? 'OVERCLOCKED' : `Rank ${rank + 1} (${cost} Flux)`}
+                      {maxed ? 'Maxed' : `${cost} Flux`}
                     </button>
                   </div>
                 );
               })}
             </div>
-          </section>
+          )}
 
-          {/* 3. MASTERWORK ARMOR */}
-          <section>
-            <h3 className="mb-2.5 flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-amber-300">
-              <Shield className="h-4 w-4" />
-              Masterwork Equipped Armor (+14% Armor Stats per Level)
-            </h3>
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+          {tab === 'weapons' && (
+            <div className="divide-y divide-white/[0.06] rounded-xl border border-white/[0.07] bg-[#111622]">
+              {loadout.weapons.map((w, idx) => {
+                const def = WEAPONS[w.defId];
+                const comp = stats.weapons[idx];
+                const tier = upgrades.weaponTiers[w.uid] ?? 1;
+                const maxed = tier >= 5;
+                const cost = getWeaponAscendCost(tier);
+                const canAfford = !maxed && flux >= cost;
+
+                return (
+                  <div
+                    key={w.uid}
+                    className="flex items-center justify-between gap-4 px-4 py-3.5"
+                  >
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-semibold text-white">{def.name}</span>
+                        <span className="text-xs text-slate-500">Tier {tier}/5</span>
+                      </div>
+                      <div className="mt-0.5 text-xs text-slate-400">
+                        {comp?.estimatedDps ?? 0} DPS · ×{comp?.projectilesPerShot ?? 1} Projectiles
+                        {tier === 3 ? ' · Next Tier: +1 Multishot' : ''}
+                      </div>
+                    </div>
+
+                    <button
+                      disabled={!canAfford}
+                      onClick={() => onAscendWeapon(w.uid)}
+                      className={`shrink-0 rounded-lg px-3.5 py-1.5 text-xs font-semibold tabular-nums transition ${
+                        maxed
+                          ? 'bg-emerald-400/10 text-emerald-300'
+                          : canAfford
+                            ? 'bg-cyan-400 text-slate-950 hover:bg-cyan-300'
+                            : 'cursor-not-allowed bg-white/[0.04] text-slate-600'
+                      }`}
+                    >
+                      {maxed ? 'Maxed' : `${cost} Flux`}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {tab === 'armor' && (
+            <div className="divide-y divide-white/[0.06] rounded-xl border border-white/[0.07] bg-[#111622]">
               {(['helmet', 'chassis', 'thrusters'] as ArmorSlot[]).map((slot) => {
                 const inst = loadout.armor[slot];
                 if (!inst) return null;
@@ -221,49 +220,53 @@ export const UpgradeTerminalModal: React.FC<UpgradeTerminalModalProps> = ({
                 return (
                   <div
                     key={slot}
-                    className={`flex flex-col justify-between rounded-xl border p-3 ${rc.border} bg-slate-950/80`}
+                    className="flex items-center justify-between gap-4 px-4 py-3.5"
                   >
                     <div>
-                      <div className="flex items-center justify-between">
-                        <span className={`text-xs font-black ${rc.text}`}>{def.name}</span>
-                        <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
-                          MW {mw}/5
+                      <div className="flex items-center gap-2">
+                        <span
+                          className="h-2 w-2 rounded-full"
+                          style={{ backgroundColor: rc.hex }}
+                        />
+                        <span className="text-sm font-semibold text-white">{def.name}</span>
+                        <span className="text-xs uppercase text-slate-500">
+                          {slot} · MW {mw}/5
                         </span>
                       </div>
-                      <div className="mt-0.5 text-[10px] uppercase text-slate-500">{slot}</div>
+                      <div className="mt-0.5 pl-4 text-xs text-slate-400">
+                        +14% armor stats per Masterwork level
+                      </div>
                     </div>
 
                     <button
                       disabled={!canAfford}
                       onClick={() => onMasterworkArmor(slot)}
-                      className={`mt-3 w-full rounded-lg py-1.5 text-xs font-extrabold transition ${
+                      className={`shrink-0 rounded-lg px-3.5 py-1.5 text-xs font-semibold tabular-nums transition ${
                         maxed
-                          ? 'bg-emerald-950/50 text-emerald-400'
+                          ? 'bg-emerald-400/10 text-emerald-300'
                           : canAfford
-                            ? 'bg-amber-500 text-slate-950 hover:bg-amber-400'
-                            : 'cursor-not-allowed bg-slate-800 text-slate-500'
+                            ? 'bg-cyan-400 text-slate-950 hover:bg-cyan-300'
+                            : 'cursor-not-allowed bg-white/[0.04] text-slate-600'
                       }`}
                     >
-                      {maxed ? 'MASTERWORKED' : `Masterwork (${cost} Flux)`}
+                      {maxed ? 'Maxed' : `${cost} Flux`}
                     </button>
                   </div>
                 );
               })}
             </div>
-          </section>
+          )}
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between border-t border-slate-800 bg-slate-950/90 px-6 py-4">
-          <div className="text-xs text-slate-400">
-            Unspent Flux carries over to the next wave. Shields restore to 100% on Wave Start.
-          </div>
+        <div className="flex items-center justify-between border-t border-white/[0.07] px-6 py-4">
+          <span className="text-xs text-slate-500">Unspent Flux carries over.</span>
           <button
             onClick={onNextWave}
-            className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 px-6 py-2.5 text-sm font-black text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:brightness-110 active:scale-95"
+            className="flex items-center gap-2 rounded-lg bg-cyan-400 px-5 py-2 text-sm font-bold text-slate-950 transition hover:bg-cyan-300"
           >
-            <Play className="h-4 w-4 fill-current" />
-            LAUNCH WAVE {waveCleared + 1}
+            <Play className="h-3.5 w-3.5 fill-current" />
+            Wave {waveCleared + 1}
           </button>
         </div>
       </div>
